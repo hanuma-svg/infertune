@@ -7,8 +7,11 @@ def run_adaptive(
     processing_rate: float = 1000.0,
     aging_rate: float = 0.1,
     max_wait_threshold: float | None = None,
+    load_aware_wait_guard: bool = False,
+    min_wait_threshold: float = 5.0,
+    queue_reference: float = 10.0,
 ) -> list[ScheduledRequest]:
-    """Shortest-job scheduling with aging and an optional wait-time guard."""
+    """Shortest-job scheduling with aging and optional load-aware wait guard."""
 
     if processing_rate <= 0:
         raise ValueError("processing_rate must be positive")
@@ -16,6 +19,21 @@ def run_adaptive(
         raise ValueError("aging_rate cannot be negative")
     if max_wait_threshold is not None and max_wait_threshold <= 0:
         raise ValueError("max_wait_threshold must be positive")
+    if min_wait_threshold <= 0:
+        raise ValueError("min_wait_threshold must be positive")
+    if queue_reference <= 0:
+        raise ValueError("queue_reference must be positive")
+    if load_aware_wait_guard and max_wait_threshold is None:
+        raise ValueError(
+            "max_wait_threshold is required for load-aware mode"
+        )
+    if (
+        load_aware_wait_guard
+        and min_wait_threshold > max_wait_threshold
+    ):
+        raise ValueError(
+            "min_wait_threshold cannot exceed max_wait_threshold"
+        )
 
     pending = list(requests)
     results = []
@@ -32,12 +50,26 @@ def run_adaptive(
                 r for r in pending if r.arrival_time <= current_time
             ]
 
+        threshold = max_wait_threshold
+
+        if load_aware_wait_guard:
+            queue_work = sum(
+                (r.prompt_tokens + r.output_tokens) / processing_rate
+                for r in available
+            )
+
+            threshold = max(
+                min_wait_threshold,
+                max_wait_threshold
+                / (1 + queue_work / queue_reference),
+            )
+
         overdue = []
 
-        if max_wait_threshold is not None:
+        if threshold is not None:
             overdue = [
                 r for r in available
-                if current_time - r.arrival_time >= max_wait_threshold
+                if current_time - r.arrival_time >= threshold
             ]
 
         if overdue:

@@ -62,3 +62,59 @@ def test_wait_guard_rejects_invalid_threshold():
 
     with pytest.raises(ValueError):
         run_adaptive(requests, max_wait_threshold=0)
+
+
+def test_load_aware_mode_requires_base_threshold():
+    with pytest.raises(ValueError):
+        run_adaptive(
+            [],
+            load_aware_wait_guard=True,
+        )
+
+
+def test_load_aware_mode_rejects_invalid_minimum():
+    with pytest.raises(ValueError):
+        run_adaptive(
+            [],
+            max_wait_threshold=10,
+            min_wait_threshold=15,
+            load_aware_wait_guard=True,
+        )
+
+
+def test_load_aware_mode_processes_all_requests():
+    requests = [
+        InferenceRequest(0, 0.0, 1000, 1000),
+        InferenceRequest(1, 0.1, 500, 500),
+        InferenceRequest(2, 0.2, 100, 100),
+    ]
+
+    results = run_adaptive(
+        requests,
+        max_wait_threshold=20,
+        min_wait_threshold=5,
+        queue_reference=10,
+        load_aware_wait_guard=True,
+    )
+
+    assert len(results) == 3
+    assert {r.request_id for r in results} == {0, 1, 2}
+
+
+def test_load_aware_guard_changes_priority_under_high_load():
+    requests = [
+        InferenceRequest(0, 0.0, 10000, 0),
+        InferenceRequest(1, 0.1, 20000, 0),
+        InferenceRequest(2, 0.2, 100, 0),
+    ]
+
+    results = run_adaptive(
+        requests,
+        aging_rate=0.0,
+        max_wait_threshold=20,
+        min_wait_threshold=5,
+        queue_reference=10,
+        load_aware_wait_guard=True,
+    )
+
+    assert [r.request_id for r in results] == [0, 1, 2]

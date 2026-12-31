@@ -130,3 +130,77 @@ A future experiment should investigate load-aware threshold
 selection rather than assuming one fixed threshold is optimal.
 
 All results are from simulation, not real GPU inference.
+
+## 12. Load-Aware Wait Guard Experiment
+
+### Objective
+
+Evaluate whether dynamically adjusting the starvation-prevention
+threshold using estimated queued workload improves scheduling fairness.
+
+### Method
+
+Compared four policies:
+- FIFO
+- Adaptive scheduling with aging
+- Adaptive scheduling with a fixed 20-second wait guard
+- Adaptive scheduling with a load-aware wait guard
+
+The load-aware threshold was calculated using:
+
+T = max(T_min, T_base / (1 + Q / Q_ref))
+
+Parameters:
+- Base threshold: 20 seconds
+- Minimum threshold: 5 seconds
+- Queue reference: 10 estimated service-seconds
+
+Used 1,000 synthetic requests per trial, 10 random seeds,
+and arrival rates of 0.5 and 0.7 requests per second.
+
+### Results
+
+At 0.5 requests/second:
+
+| Policy | Avg Latency | Mean P95 | Mean Max Wait |
+|---|---:|---:|---:|
+| FIFO | 2.873 | 7.239 | 12.194 |
+| Adaptive | 2.564 | 7.362 | 16.667 |
+| Fixed Guard | 2.565 | 7.362 | 16.410 |
+| Load-Aware Guard | 2.587 | 7.605 | 14.014 |
+
+At 0.7 requests/second:
+
+| Policy | Avg Latency | Mean P95 | Mean Max Wait |
+|---|---:|---:|---:|
+| FIFO | 10.148 | 23.675 | 29.153 |
+| Adaptive | 8.038 | 25.524 | 43.067 |
+| Fixed Guard | 8.782 | 25.119 | 30.222 |
+| Load-Aware Guard | 9.531 | 23.737 | 29.153 |
+
+All values are in seconds.
+
+### Interpretation
+
+The load-aware guard reduced maximum waiting compared with
+adaptive-only scheduling at both tested arrival rates.
+
+At 0.7 requests/second, it achieved the lowest P95 latency
+among the adaptive policies and matched FIFO's mean maximum
+waiting time.
+
+However, it increased average latency compared with adaptive-only
+scheduling. The results show a trade-off between average efficiency
+and tail-latency/fairness.
+
+The load-aware policy is not universally superior. Its effectiveness
+depends on workload intensity and the selected threshold parameters.
+
+### Limitations
+
+Queue pressure is estimated from synthetic request token counts
+and the configured processing rate. It is not actual GPU utilization,
+memory pressure, power consumption, or hardware telemetry.
+
+These are simulation results, not measurements from real inference
+hardware.
