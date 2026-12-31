@@ -204,3 +204,54 @@ memory pressure, power consumption, or hardware telemetry.
 
 These are simulation results, not measurements from real inference
 hardware.
+
+## 13. Mixed Short and Long Request Experiment
+
+### Objective
+
+Evaluate scheduler behaviour under heterogeneous request sizes,
+with particular attention to short-request and long-request fairness.
+
+### Workload
+
+- 1,000 requests per trial.
+- 10 random seeds.
+- Arrival rates: 0.5 and 0.7 requests/second.
+- 70% short requests and 30% long requests.
+- Short: 32–256 prompt tokens and 16–128 output tokens.
+- Long: 1,024–4,096 prompt tokens and 512–2,048 output tokens.
+
+### Results at 0.7 requests/second
+
+| Policy | Short Avg Wait | Short P95 Wait | Long Avg Wait | Long P95 Wait |
+|---|---:|---:|---:|---:|
+| FIFO | 10.576 | 30.450 | 10.440 | 29.724 |
+| Adaptive | 1.731 | 4.369 | 10.667 | 32.591 |
+| Fixed Guard | 5.815 | 24.604 | 10.549 | 30.600 |
+| Load-Aware Guard | 8.579 | 30.432 | 10.501 | 29.724 |
+
+All values are in seconds.
+
+### Interpretation
+
+Adaptive scheduling substantially reduced short-request waiting
+compared with FIFO. However, long-request average waiting remained
+similar to FIFO, while long-request P95 waiting increased.
+
+The fixed and load-aware guards reduced the long-request tail-wait
+penalty compared with adaptive-only scheduling.
+
+The load-aware guard matched FIFO's long-request P95 waiting time
+in this experiment, while retaining some improvement in short-request
+waiting.
+
+These results reveal a trade-off between short-request responsiveness
+and long-request fairness.
+
+### Limitations
+
+The workload uses synthetic request sizes and a fixed processing
+rate. Request classes are based on prompt-token count.
+
+These results do not establish real GPU performance or prove
+starvation under production inference workloads.
